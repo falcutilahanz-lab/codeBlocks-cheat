@@ -34,7 +34,10 @@ class BoardReader {
         if (diff(rgb(x, y), base) > th) { ax = Math.min(ax, x); ay = Math.min(ay, y); bx = Math.max(bx, x); by = Math.max(by, y); }
       pieces[k] = 0;
       if (bx < 0) continue;
-      int cols = Math.round((bx - ax) / u), rows = Math.round((by - ay) / u);
+      /* a one-block-thick bar measures its own block size, so calibration error does not shorten it */
+      float wide = bx - ax + 3, tall = by - ay + 3, thin = Math.min(wide, tall);
+      float unit = thin < 1.35f * u && thin > .5f * u ? thin : u;
+      int cols = Math.round(wide / unit), rows = Math.round(tall / unit);
       if (cols < 1 || rows < 1 || cols > 5 || rows > 5) { ok = false; continue; }
       float cw = (bx - ax) / cols, ch = (by - ay) / rows;
       for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++)
