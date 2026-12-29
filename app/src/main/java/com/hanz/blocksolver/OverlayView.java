@@ -3,7 +3,7 @@ import android.app.*; import android.content.*; import android.graphics.*; impor
 class OverlayView extends View {
   /* boxes: board, tray1..3 as {x, y, size}; x,size are fractions of width, y of height */
   final float[][] box = {{.06f,.23f,.88f},{.04f,.70f,.29f},{.355f,.70f,.29f},{.67f,.70f,.29f}};
-  boolean calibrating; private Solver.Result res;
+  boolean calibrating; private Solver.Result res; private int step;
   private final Paint paint = new Paint(1); private final RectF r = new RectF(); private final int[] loc = new int[2];
   private int sel = -1; private boolean resize; private float lx, ly; final int sw, sh;
   OverlayView(Context c, int w, int h) {
@@ -15,17 +15,21 @@ class OverlayView extends View {
     for (int i = 0; i < 4; i++) for (int k = 0; k < 3; k++) e.putFloat("b" + i + k, box[i][k]);
     e.apply();
   }
-  void show(Solver.Result x) { res = x; invalidate(); }
-  private void cells(Canvas c, long m, int color) {
+  void show(Solver.Result x, int from) { res = x; step = from; invalidate(); }
+  /* outlines only: cell centers stay clear so the scanner can read the board under them */
+  private void cells(Canvas c, long m, int color, float in) {
     float s = box[0][2] * sw / 8; paint.setColor(color);
+    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(6);
     for (; m != 0; m &= m - 1) {
       int i = Long.numberOfTrailingZeros(m);
       float x = box[0][0] * sw + (i % 8) * s, y = box[0][1] * sh + (i / 8) * s;
-      r.set(x + 4, y + 4, x + s - 4, y + s - 4); c.drawRoundRect(r, 8, 8, paint);
+      r.set(x + in, y + in, x + s - in, y + s - in); c.drawRoundRect(r, 8, 8, paint);
     }
+    paint.setStyle(Paint.Style.FILL);
   }
   private void frame(Canvas c, int i, int color) {
-    float[] b = box[i]; float x = b[0] * sw, y = b[1] * sh, s = b[2] * sw;
+    float[] b = box[i]; float out = calibrating ? 0 : 8; /* outside the scanned area */
+    float x = b[0] * sw - out, y = b[1] * sh - out, s = b[2] * sw + 2 * out;
     paint.setColor(color); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(5);
     c.drawRect(x, y, x + s, y + s, paint);
     paint.setStyle(Paint.Style.FILL);
@@ -41,9 +45,10 @@ class OverlayView extends View {
         c.drawLine(x, box[0][1] * sh, x, box[0][1] * sh + 8 * s, paint);
         c.drawLine(box[0][0] * sw, y, box[0][0] * sw + 8 * s, y, paint);
       }
-    } else if (res != null && res.slot1 >= 0) {
-      cells(c, res.move2, 0x5500BFFF); cells(c, res.move1, 0xDD00FF66);
-      frame(c, res.slot1 + 1, 0xFF00FF66);
+    } else if (res != null && step < res.placed) {
+      int[] color = {0xFF00FF66, 0xFF00BFFF, 0xFFFF9800};
+      for (int i = res.placed - 1; i >= step; i--) cells(c, res.move[i], color[i - step], 6 + 8 * (i - step));
+      frame(c, res.slot[step] + 1, color[0]);
     }
   }
   public boolean onTouchEvent(MotionEvent e) {
