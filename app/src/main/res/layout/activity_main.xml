@@ -1,5 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="24dp" android:fitsSystemWindows="true">
-  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1. Start, allow overlay and screen capture.\n2. Open Block Blast, tap CAL, drag boxes (corner dot resizes), tap CAL to save. Each tray box must be the size of 5x5 tray blocks.\n3. Tap SOLVE. Long-press SOLVE for auto rescan.\n\nColor threshold:"/>
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1. Start, allow overlay and screen capture.\n2. Open Block Blast, tap CAL, drag boxes (corner dot resizes), tap CAL to save. Each tray box must be the size of 5x5 tray blocks.\n3. Tap SOLVE once; it follows your moves. Long-press to stop.\n\nColor threshold:"/>
   <SeekBar android:id="@+id/threshold" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200"/>
   <Button android:id="@+id/start" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Start overlay"/>
   <Button android:id="@+id/stop" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Stop"/>
