@@ -3,7 +3,17 @@ import android.app.*; import android.content.*; import android.graphics.*; impor
 import java.util.*;
 class Solver {
   enum Status { OK, DEAD_END, NO_VALID_MOVE }
-  static class Result { Status status = Status.OK; int slot1 = -1, placed, total; long move1, move2; }
+  static class Result { Status status = Status.OK; int placed, total; final int[] slot = new int[3]; final long[] move = new long[3]; }
+  /* board after placing m and clearing full lines */
+  static long apply(long board, long m) {
+    long b = board | m, clear = 0;
+    for (int j = 0; j < 8; j++) {
+      long row = 0xFFL << (8 * j), col = COL << j;
+      if ((b & row) == row) clear |= row;
+      if ((b & col) == col) clear |= col;
+    }
+    return b & ~clear;
+  }
   static final HashMap<Long, long[]> SHAPES = new HashMap<>();
   static final long COL = 0x0101010101010101L;
   static {
@@ -25,8 +35,8 @@ class Solver {
   }
   private static final int GRACE = 2, BEAM = 300, MAX = BEAM * 3 * 64;
   private static class Layer {
-    final long[] b, m1, m2; final int[] used, s1, bonus, streak, miss;
-    Layer(int n) { b = new long[n]; m1 = new long[n]; m2 = new long[n]; used = new int[n]; s1 = new int[n]; bonus = new int[n]; streak = new int[n]; miss = new int[n]; }
+    final long[] b, m1, m2, m3; final int[] used, s1, s2, s3, bonus, streak, miss;
+    Layer(int n) { b = new long[n]; m1 = new long[n]; m2 = new long[n]; m3 = new long[n]; s2 = new int[n]; s3 = new int[n]; used = new int[n]; s1 = new int[n]; bonus = new int[n]; streak = new int[n]; miss = new int[n]; }
   }
   private final Layer beam = new Layer(BEAM), next = new Layer(MAX);
   private final long[] order = new long[MAX];
@@ -35,7 +45,7 @@ class Solver {
   Result solve(long board, long[] pieces, int combo) {
     Result out = new Result();
     for (long p : pieces) if (p != 0) out.total++;
-    beam.b[0] = board; beam.used[0] = 0; beam.bonus[0] = 0; beam.m1[0] = beam.m2[0] = 0; beam.streak[0] = Math.max(0, combo); beam.miss[0] = 0;
+    beam.b[0] = board; beam.used[0] = 0; beam.bonus[0] = 0; beam.m1[0] = beam.m2[0] = beam.m3[0] = 0; beam.streak[0] = Math.max(0, combo); beam.miss[0] = 0;
     int size = 1;
     for (int d = 0; d < out.total; d++) {
       int n = 0;
@@ -65,6 +75,9 @@ class Solver {
           next.s1[n] = d == 0 ? k : beam.s1[i];
           next.m1[n] = d == 0 ? m : beam.m1[i];
           next.m2[n] = d == 1 ? m : beam.m2[i];
+          next.m3[n] = d == 2 ? m : beam.m3[i];
+          next.s2[n] = d == 1 ? k : beam.s2[i];
+          next.s3[n] = d == 2 ? k : beam.s3[i];
           int score = next.bonus[n] + eval(b) + (combo >= 0 && streak > 0 ? 25 * Math.min(streak, 10) - 10 * miss : 0);
           order[n] = ((long) (score + 1000000) << 20) | n;
           n++;
@@ -79,9 +92,11 @@ class Solver {
             && beam.streak[j] == next.streak[i] && beam.miss[j] == next.miss[i];
         if (dup) continue;
         beam.b[size] = next.b[i]; beam.used[size] = next.used[i]; beam.bonus[size] = next.bonus[i];
-        beam.streak[size] = next.streak[i]; beam.miss[size] = next.miss[i]; beam.s1[size] = next.s1[i]; beam.m1[size] = next.m1[i]; beam.m2[size] = next.m2[i]; size++;
+        beam.streak[size] = next.streak[i]; beam.miss[size] = next.miss[i]; beam.s1[size] = next.s1[i]; beam.m1[size] = next.m1[i]; beam.m2[size] = next.m2[i];
+        beam.m3[size] = next.m3[i]; beam.s2[size] = next.s2[i]; beam.s3[size] = next.s3[i]; size++;
       }
-      out.placed = d + 1; out.slot1 = beam.s1[0]; out.move1 = beam.m1[0]; out.move2 = beam.m2[0];
+      out.placed = d + 1; out.slot[0] = beam.s1[0]; out.slot[1] = beam.s2[0]; out.slot[2] = beam.s3[0];
+      out.move[0] = beam.m1[0]; out.move[1] = beam.m2[0]; out.move[2] = beam.m3[0];
     }
     if (out.placed < out.total) exhaustive(board, pieces, 0, 0, new long[3], new int[3], out);
     out.status = out.total > 0 && out.placed == 0 ? Status.NO_VALID_MOVE
@@ -90,7 +105,7 @@ class Solver {
   }
   /* full search so a beam miss is never reported as a dead end */
   private boolean exhaustive(long board, long[] pieces, int used, int d, long[] path, int[] slot, Result out) {
-    if (d > out.placed) { out.placed = d; out.slot1 = slot[0]; out.move1 = path[0]; out.move2 = d > 1 ? path[1] : 0; }
+    if (d > out.placed) { out.placed = d; System.arraycopy(path, 0, out.move, 0, 3); System.arraycopy(slot, 0, out.slot, 0, 3); }
     if (d == out.total) return true;
     for (int k = 0; k < 3; k++) {
       if (pieces[k] == 0 || (used >> k & 1) != 0) continue;
